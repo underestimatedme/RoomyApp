@@ -1,0 +1,1063 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roomy 腾地儿</title>
+<style>
+/* 原生 macOS 外观，跟随系统浅色 / 深色（data-theme 可强制，供截图检查） */
+:root{color-scheme:light dark;--bg:#f5f5f7;--card:#fff;--line:rgba(0,0,0,.08);--text:#1d1d1f;--muted:#6e6e73;--dim:#a1a1a6;
+  --accent:#0a84ff;--warn:#b26a00;--bad:#d70015;--ok:#248a3d;--hover:rgba(0,0,0,.035);--sub:rgba(0,0,0,.022);--c8:#8e8e93}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1e1e1e;--card:#2a2a2c;--line:rgba(255,255,255,.08);
+  --text:#f5f5f7;--muted:#a1a1a6;--dim:#6e6e73;--warn:#ffb340;--bad:#ff6961;--ok:#30d158;--hover:rgba(255,255,255,.04);--sub:rgba(255,255,255,.025)}}
+:root[data-theme="dark"]{--bg:#1e1e1e;--card:#2a2a2c;--line:rgba(255,255,255,.08);--text:#f5f5f7;--muted:#a1a1a6;--dim:#6e6e73;
+  --warn:#ffb340;--bad:#ff6961;--ok:#30d158;--hover:rgba(255,255,255,.04);--sub:rgba(255,255,255,.025)}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+button{font:inherit;color:inherit}
+.brand{display:flex;align-items:center;gap:6px;margin-right:auto;font-weight:600}
+.brand img{width:28px;height:28px;object-fit:contain}
+.ghost{background:var(--card);border:0;box-shadow:0 0 0 .5px var(--line),0 1px 1px rgba(0,0,0,.04);border-radius:7px;padding:4px 12px;cursor:pointer}
+.ghost:disabled{opacity:.45;cursor:default}
+main{position:absolute;inset:0;overflow:auto}
+.wrap{max-width:900px;margin:0 auto;padding:8px 28px 24px}
+h1{font-size:24px;margin:6px 0 2px;font-weight:700;letter-spacing:-.2px}
+.sub{color:var(--muted)}
+.card{background:var(--card);border-radius:12px;box-shadow:0 0 0 .5px var(--line),0 1px 2px rgba(0,0,0,.04);overflow:hidden;margin-bottom:14px}
+.card:empty{display:none}
+.body>*{border-top:.5px solid var(--line)}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);margin:0}
+.link{background:none;border:0;color:var(--accent);cursor:pointer;padding:0}
+.primary{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:9px 18px;font-size:14px;font-weight:600;cursor:pointer}
+.primary:disabled{opacity:.4;cursor:default}
+.seg{display:flex;background:var(--line);border-radius:8px;padding:2px}
+.seg button{border:0;background:none;padding:3px 9px;border-radius:6px;cursor:pointer;color:var(--muted);display:grid;place-items:center}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.seg button:disabled{opacity:.4;cursor:default}
+.cap{color:var(--muted);margin-top:10px}
+
+/* 确认面板 */
+#sheet .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20}
+#sheet .panel{position:fixed;top:0;right:0;bottom:0;width:min(640px,calc(100vw - 48px));background:var(--bg);z-index:21;overflow:auto;
+  box-shadow:-12px 0 40px rgba(0,0,0,.4);padding:56px 22px 110px;animation:slide .18s ease-out}
+@keyframes slide{from{transform:translateX(30px)}to{transform:none}}
+#sheet .sheet-head{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+#sheet .panel h2{margin:0;font-size:20px;display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+#sheet .panel .cap{margin:0 0 14px}
+#sheet .body{padding:4px 16px 12px}#sheet .body>*{border-top:0}
+#sheet .confirm-line{margin:6px 0;font-size:15px}#sheet .confirm-line.perm{color:var(--warn);font-weight:600}
+#sheet .confirm-list{display:flex;flex-direction:column;gap:10px;margin:10px 0 18px}
+#sheet .confirm-item{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+#sheet .confirm-item label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+#sheet .confirm-item .perm-ack{margin-top:8px;color:var(--warn)}
+#sheet .confirm-actions{display:flex;gap:10px;margin-top:16px}
+</style>
+<style>
+.workspace-nav{display:flex;gap:3px}
+.workspace-nav button{border:0;background:none;color:var(--muted);border-radius:7px;padding:6px 10px;cursor:pointer}
+.workspace-nav button[aria-selected="true"]{background:var(--card);color:var(--text);box-shadow:0 0 0 1px var(--line)}
+.page-heading{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:10px 0 18px}
+.page-heading h1{font-size:27px;margin:0 0 5px}.page-heading p{margin:0;color:var(--muted);font-size:14px}
+.path{font-family:ui-monospace,SFMono-Regular,monospace;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.risk-pill{font-size:11px;border-radius:5px;padding:2px 6px;background:var(--line);color:var(--muted)}
+.risk-pill.review{color:var(--warn)}.risk-pill.protected{color:var(--ok)}
+.record-row{padding:16px 18px;border-bottom:1px solid var(--line)}.record-row:last-child{border-bottom:0}
+.record-head{display:flex;align-items:center;gap:12px}.record-head strong{flex:1;overflow-wrap:anywhere}
+.record-row p{color:var(--muted);margin:7px 0;font-size:13px}.record-actions{display:flex;gap:14px;margin-top:12px;align-items:center}
+.section-title{font-size:17px;margin:25px 0 10px}.empty-state{padding:34px 20px;text-align:center;color:var(--muted);font-size:14px}
+.feedback{padding:11px 14px;border-radius:8px;background:var(--card);color:var(--accent);margin-bottom:15px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.management-tools{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}.management-tools input{flex:1;min-width:200px}.management-tools input,.management-tools select{border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);padding:10px;font:inherit}
+.set-block{padding:14px 18px;margin-bottom:14px;overflow:visible}
+.set-head{display:flex;align-items:center;gap:12px}.set-title{font-size:17px;margin:0;flex:0 0 auto}
+.set-status{flex:1;min-width:0;color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.set-more{margin-top:10px}.set-more>summary{cursor:pointer;color:var(--muted);font-size:13px}
+.set-more p{color:var(--muted);font-size:13px;margin:10px 0}.set-more h3{font-size:14px;margin:18px 0 6px}
+.set-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.set-row input{flex:1;min-width:180px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);padding:10px;font:inherit}
+.set-block>p:empty{display:none}
+.preferences-toggle{display:inline-flex;align-items:center;gap:8px}.management-tools .preferences-toggle input{flex:none;min-width:0;width:16px;padding:0}
+.uninstall-part p{font-size:12px;color:var(--muted);margin:5px 0}.uninstall-part:last-child{border-bottom:0}
+.warn-text{color:var(--warn)!important}.management-preview{margin:20px 0;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.management-preview .page-heading{margin-top:0}.preview-notices{font-size:13px;color:var(--muted);line-height:1.6}
+.uninstall-part{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:12px;padding:15px 0;border-bottom:1px solid var(--line)}.uninstall-part input{align-self:start;margin-top:3px}.uninstall-part .risk-pill{margin-left:8px}
+.preview-bottom{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-top:18px}.management-result{padding:16px;margin:16px 0;border-radius:12px;background:var(--sub)}
+.root-invite{display:flex;align-items:center;gap:14px;justify-content:space-between;background:var(--card);border-radius:12px;box-shadow:0 0 0 .5px var(--line),0 1px 2px rgba(0,0,0,.04);padding:14px 18px;margin:10px 0 14px}
+.root-invite p{margin:0;color:var(--muted);font-size:13px;max-width:640px}.root-invite strong{color:var(--text)}
+@media(max-width:760px){.root-invite{flex-direction:column;align-items:flex-start}}
+@media(max-width:900px){.workspace-nav{overflow-x:auto;min-width:0}.workspace-nav button{padding:6px;white-space:nowrap}}
+@media(max-width:760px){.workspace-nav{overflow-x:auto;min-width:0}.workspace-nav button{padding:6px;white-space:nowrap}.wrap{padding-left:16px;padding-right:16px}}
+</style>
+<link rel="stylesheet" href="shell.css">
+</head>
+<body>
+<aside class="sidebar" id="appSidebar">
+  <div class="brand"><img src="app-icon.png" alt="" width="28" height="28"><span>腾地儿</span></div>
+  <nav class="workspace-nav" aria-label="主要功能"><button data-view="cleanup" aria-selected="true"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="7" height="12" rx="1.6"/><rect x="10.5" y="2" width="3.5" height="5.5" rx="1.2"/><rect x="10.5" y="9" width="3.5" height="5" rx="1.2"/></svg><span>清理</span></button><button data-view="apps" aria-selected="false"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5" rx="1.4"/><rect x="9" y="2" width="5" height="5" rx="1.4"/><rect x="2" y="9" width="5" height="5" rx="1.4"/><rect x="9" y="9" width="5" height="5" rx="1.4"/></svg><span>应用管理</span></button><button data-view="growth" aria-selected="false"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m2 12 4-4 3 2.5L14 4.5M10.5 4.5H14V8"/></svg><span>空间分析</span></button><button type="button" id="openSpaceMap"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M8 2v12m0-6h6"/></svg><span>空间地图</span></button><button data-view="settings" aria-selected="false"><svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/></svg><span>设置</span></button></nav>
+</aside>
+<main id="appMain"><div class="wrap">
+  <div id="feedback" class="feedback" role="status" aria-live="polite" hidden></div>
+  <div id="rootInvite" class="root-invite" role="region" aria-label="选择扫描范围" hidden>
+    <p><strong>先选扫描范围，再开始扫描。</strong>代码目录可以多选，也可以一个都不选；已支持工具自带的工作区仍按原范围统计。</p>
+    <button type="button" class="primary" id="rootInviteChoose">选择扫描范围并开始</button>
+  </div>
+  <section id="home" class="home" aria-label="清理">
+    <div id="automationScanNotice" class="auto-scan-notice" role="status" aria-live="polite" hidden>
+      <span>定时扫描有新记录，请重新扫描核验后选择清理。</span>
+      <button type="button" class="ghost" id="automationScanRescan">重新扫描</button>
+      <button type="button" class="link" id="automationScanDismiss">知道了</button>
+    </div>
+    <div class="home-bar">
+      <button type="button" class="icon-btn" id="homeBack" title="返回" aria-label="返回" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="icon-btn" id="homeSelectAll" title="全选" aria-label="全选" aria-pressed="false" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m5.2 8.2 1.9 1.9 3.8-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="primary home-scan-button" id="homeRefresh" title="开始扫描" aria-label="开始扫描" aria-busy="false"><span class="scan-action-icon" aria-hidden="true"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5.25" fill="none" stroke="currentColor" stroke-width="1.9"/><path d="m12.5 12.5 4.25 4.25" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></span><span id="homeRefreshLabel">开始扫描</span></button>
+      <span class="home-spacer"></span>
+      <span id="homeStatusWord" class="home-word" role="status"></span>
+      <span id="homeToast" class="home-toast" role="status" hidden></span>
+      <button type="button" class="icon-btn warn" id="homeAlertBtn" title="出错" aria-label="出错" aria-haspopup="dialog" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2 14.3 13H1.7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.4v3.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.4" r=".9" fill="currentColor"/></svg></button>
+      <span class="home-available" title="按当前扫描证据判断可以清理的空间；移入废纸篓后需要手动清空废纸篓才会释放"><span class="home-available-label">可放心清理</span><span id="homeAvailable"></span><span id="homeMore" class="home-more" title="可选清理：需要你自己勾选确认的额外空间；移入废纸篓后同样要手动清空才释放" hidden></span></span>
+      <button type="button" class="primary home-run-top" id="homeRunTop" disabled hidden>0 B</button>
+      <div class="home-view-tools">
+      <div class="seg" id="homeArrange" role="group" aria-label="排列">
+        <button type="button" data-arrange="tier" aria-pressed="true" title="按档位" aria-label="按档位"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5.2" height="5.2" rx="1.4"/><rect x="8.8" y="2" width="5.2" height="5.2" rx="1.4" opacity=".7"/><rect x="2" y="8.8" width="5.2" height="5.2" rx="1.4" opacity=".5"/><rect x="8.8" y="8.8" width="5.2" height="5.2" rx="1.4" opacity=".3"/></svg></button>
+        <button type="button" data-arrange="folder" aria-pressed="false" title="按文件夹" aria-label="按文件夹"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.8l1.4 1.5h4.8A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+      </div>
+      <div class="seg" id="homeViewSeg" role="group" aria-label="视图">
+        <button type="button" data-home-view="tiles" aria-pressed="true" title="方块" aria-label="方块"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="7" height="12" rx="1.5"/><rect x="10.2" y="2" width="3.8" height="6" rx="1.2"/><rect x="10.2" y="9.2" width="3.8" height="4.8" rx="1.2"/></svg></button>
+        <button type="button" data-home-view="board" aria-pressed="false" title="看板" aria-label="看板"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="3.2" height="11" rx="1"/><rect x="6.4" y="2.5" width="3.2" height="7.5" rx="1"/><rect x="10.8" y="2.5" width="3.2" height="9.5" rx="1"/></svg></button>
+      </div>
+      <button type="button" class="icon-btn" id="homeHistory" title="删除记录与恢复" aria-label="删除记录与恢复" aria-haspopup="dialog"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.8 8a5.2 5.2 0 1 0 1.6-3.8M2.5 2.5v2.4h2.4M8 5v3.2l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="badge-n neutral" id="homeHistoryCount" aria-hidden="true" hidden></span></button>
+      <button type="button" class="icon-btn" id="homeHealth" title="健康提醒" aria-label="健康提醒" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8.5h3l1.6-4 2.6 7 1.7-3h4.1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </div>
+    <div id="homeRootWarning" class="feedback" hidden>
+      <span id="homeRootWarningText" role="status"></span>
+      <button id="homeRootReselect" class="link" type="button">重新选择代码目录</button>
+    </div>
+    <div class="home-stage">
+      <div id="homeTiles" class="home-tiles" role="group" aria-label="方块"></div>
+      <div id="homeBoard" class="home-board" role="group" aria-label="看板" hidden></div>
+      <div id="homeDetail" class="home-detail" role="dialog" aria-label="详情" hidden></div>
+      <div id="homeScan" class="home-scan" role="status" aria-label="正在扫描" hidden>
+        <span id="homeScanRing" class="scan-ring"></span>
+        <p id="homeScanText" class="scan-text"></p>
+        <button type="button" class="icon-btn" id="homeCancel" title="取消" aria-label="取消"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
+      </div>
+      <div id="homeEmpty" class="home-empty" role="status" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 28h10l2.5 5h9l2.5-5h10M7 28l5-14a3 3 0 0 1 2.8-2h18.4a3 3 0 0 1 2.8 2l5 14v9a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>无需清理</span></div>
+    </div>
+    <div class="home-foot"><button type="button" class="primary home-run" id="homeRun" disabled>0 B</button></div>
+    <div id="tileTip" class="tile-tip" role="tooltip" hidden></div>
+    <div id="homeAlert" class="home-pop" role="dialog" aria-label="读不到" hidden></div>
+    <div id="healthPop" class="home-pop health-pop" role="dialog" aria-label="健康提醒" hidden></div>
+  </section>
+  <section id="appsView" hidden>
+    <div class="page-heading"><h1>应用管理</h1><span class="page-tools"><span class="page-count" id="appSummary" role="status" aria-live="polite"></span><button type="button" class="icon-btn" id="refreshApps" title="刷新应用" aria-label="刷新应用"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5V5h-2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span></div>
+    <details class="set-more"><summary>详情</summary><p>列表按应用本体大小从大到小排列，显示的是应用本体，不含关联数据；点开应用后才统计可重建缓存、用户数据和共享内容。用户数据默认不选，共享和无法确认的内容只读保留。卸载会把已选内容移入废纸篓，清空废纸篓前可以在“记录与恢复”中还原。</p></details>
+    <div class="management-tools"><input type="search" id="appSearch" aria-label="搜索应用" placeholder="搜索" title="名称、应用标识或路径"><select id="appFilter" aria-label="应用筛选"><option value="all">全部应用</option><option value="eligible">可审查卸载</option><option value="running">正在运行</option><option value="system">系统应用</option></select><select id="appSort" aria-label="应用排序"><option value="size" selected>按本体大小</option><option value="name">按名称</option></select></div>
+    <p id="appWarnings" class="warn-text" hidden></p>
+    <p id="appLoadNote" class="page-note" role="status"></p>
+    <div id="appResult" class="management-result" role="status" hidden></div>
+    <section id="appPreview" class="management-preview" hidden>
+      <div class="page-heading"><h2 id="previewTitle" tabindex="-1"></h2><button class="ghost" id="previewClose">关闭</button></div>
+      <p id="previewMeta" class="page-note"></p>
+      <p id="previewScanNote" class="page-note warn-text" hidden></p>
+      <details id="previewNotices" class="set-more preview-notices" hidden></details><div id="previewParts"></div>
+      <p id="uninstallNote" class="page-note" hidden></p>
+      <div class="preview-bottom"><span id="uninstallSummary"></span><button class="primary" id="uninstallRun" disabled>请选择项目</button></div>
+    </section>
+    <div class="app-list" id="appRows"></div>
+  </section>
+  <section id="growthView" hidden>
+    <div class="page-heading"><h1>空间分析</h1><span class="page-tools"><span class="set-status" id="growthDeepStatus" role="status" aria-live="polite"></span><button type="button" class="ghost" id="growthDeep">更新空间分析</button><button type="button" class="icon-btn" id="growthRefresh" title="刷新记录（只读）" aria-label="刷新记录（只读）"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5V5h-2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span></div>
+    <p class="page-lead">看一个扫描范围从上次记录到现在变了多少。先看净变化和增长最多的目录。</p>
+    <div class="growth-scope-bar" id="growthScopeBar" hidden><label for="growthScope">扫描范围</label><select id="growthScope" aria-label="选择扫描范围"></select></div>
+    <p class="page-note" id="growthDemandNote">打开页面只读已有记录；清理扫描后会在后台更新，也可点「更新空间分析」重新统计。</p>
+    <button type="button" class="link" id="growthDeepNav" hidden>先完成清理扫描</button>
+    <p class="card" id="dailyDisk" role="status" hidden></p>
+    <div class="card growth-list" id="growthRows"><div class="page-empty" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 17V9M10 17V5M16 17v-6M22 17H2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></div></div>
+    <details class="set-more" id="growthHelp"><summary>统计说明</summary><p>只统计选中的扫描范围，不是整个卷；净变化是两次记录之差，不等于清理释放量。父目录和子目录不合并相加。</p></details>
+    <details class="card footprint-card" id="footprintDetails" aria-label="Roomy 自身占用">
+      <summary class="footprint-summary"><h2 class="set-title">Roomy 自身占用</h2><span class="set-status" id="footprintStatus" role="status" aria-live="polite"></span></summary>
+      <div class="footprint-body">
+        <div class="footprint-actions"><p class="page-note">只统计 Roomy 自身，不扫描用户目录；只读大小，不提供删除。</p><button class="ghost" id="footprintRefresh">重新统计</button></div>
+        <div id="footprintRows"></div>
+      </div>
+    </details>
+  </section>
+  <section id="settingsView" hidden>
+    <div class="page-heading"><h1>设置</h1><span class="page-tools"><button type="button" class="ghost" id="onboardingReplay">使用引导</button></span></div>
+    <section class="card set-block" id="languagePanel">
+      <div class="set-head"><h2 class="set-title">语言 / Language</h2>
+        <label for="languageChoice" data-i18n-ignore>中文 / English</label>
+        <select id="languageChoice" aria-label="语言 / Language"><option value="auto">跟随系统 / System</option><option value="zh-Hans" data-i18n-ignore>中文</option><option value="en" data-i18n-ignore>English</option></select>
+      </div>
+      <p id="languageHelp">切换语言只更新界面，不会开始扫描或清理。扫描或操作进行中时请稍候。</p>
+      <p id="languageStatus" role="status" aria-live="polite"></p>
+    </section>
+    <section class="card set-block" id="scanBlock" aria-label="扫描权限">
+      <div class="set-head"><h2 class="set-title">扫描权限</h2><span class="set-status" id="permissionStatus" role="status" aria-live="polite"></span><button class="primary" id="permissionRescan">检查后重新扫描</button></div>
+      <details class="set-more"><summary>详情</summary>
+        <p>macOS 分别管理 Roomy 与终端的访问权限。需要“完全磁盘访问权限”时，在隐私与安全性里为 Roomy 打开，授权后重新打开应用，再检查和扫描；未读取的空间不会计入可处理空间。</p>
+        <p>只检查已安装应用的标准缓存位置；可读取不代表整个应用已完整扫描。</p>
+        <div class="management-tools"><button class="ghost" id="permissionSettings">打开隐私设置</button><button class="ghost" id="permissionCheck">重新检查权限</button></div>
+        <div class="card" id="permissionRows"></div>
+        <h3>扫描范围</h3>
+        <p id="codeRootScope">手动目录会与自动发现的位置合并。移出手动列表不会删除文件；自动发现的位置仍可能被扫描。</p>
+        <label for="codeRootPath">代码目录路径</label>
+        <div class="set-row">
+          <input id="codeRootPath" type="text" placeholder="例如 ~/Projects">
+          <button class="ghost" id="codeRootAdd">添加并扫描</button>
+          <button class="ghost" id="codeRootChoose">选择文件夹…</button>
+          <button class="ghost" id="codeRootReselect">重新选择…</button>
+        </div>
+        <div id="codeRootError" role="status" aria-live="polite"></div>
+        <div id="codeRootManual"></div>
+        <details><summary>自动发现的位置</summary><div id="codeRootAutomatic"></div></details>
+      </details>
+    </section>
+    <section class="card set-block" id="habitsBlock" aria-label="我的习惯">
+      <div class="set-head"><h2 class="set-title">我的习惯</h2><span class="set-status" id="preferencesStatus" role="status" aria-live="polite"></span><label class="preferences-toggle"><input id="preferencesEnabled" type="checkbox" checked disabled aria-label="学习我的清理习惯"></label></div>
+      <details class="set-more"><summary>详情</summary>
+        <p>根据腾地儿内成功的人工清理、保护与恢复调整建议。默认开启；数据只保存在本机，从新的人工操作开始学习。不监听其他应用的删除，不上传数据，不改变默认勾选或自动清理权限。</p>
+        <div class="management-tools"><button class="ghost" id="preferencesRefresh">刷新学习记录</button><button class="ghost" id="preferencesReset">清空学习记录</button></div>
+        <details><summary>学习记录 · 最近 90 天</summary><div class="card" id="preferencesRows"></div></details>
+        <h3>档位调整</h3>
+        <p>你换过档的类别，以及腾地儿按你的习惯调整的类别。撤销手动调整会回到默认档位；撤销自动调整会固定在原来的档位。“不能删”的项目不能换档，换档也不会改变任何清理权限。</p>
+        <div class="card" id="tierRows"></div>
+        <div class="management-tools"><button class="ghost" id="tierReset" disabled>重置全部手动调整</button></div>
+        <details><summary>调整历史 · 最近 30 条</summary><div class="card" id="tierHistory"></div></details>
+      </details>
+    </section>
+    <section class="card set-block" id="automationPanel" aria-label="定时扫描与容量提醒">
+      <div class="set-head"><h2 class="set-title">定时扫描与容量提醒</h2><span class="set-status" id="automationState" role="status"></span>
+        <label class="auto-switch"><input type="checkbox" role="switch" id="automationEnable" aria-checked="false" aria-label="后台定时扫描"><span class="auto-switch-ui" aria-hidden="true"></span><span class="auto-switch-text" id="automationEnableText">后台关闭</span></label></div>
+      <p id="automationMessage" role="status" aria-live="polite"></p>
+      <div class="auto-reminder" id="automationReminder" role="status" aria-live="polite"><p>还没有容量提醒。创建“容量不足提醒”规则后，剩余空间低于阈值时这里会显示最近一次提醒。</p></div>
+      <div class="auto-types" role="group" aria-label="选择规则类型">
+        <button type="button" class="auto-type" data-auto-type="time" aria-pressed="true"><strong>定时扫描</strong><small>每隔 N 天只读扫描一次，结果由你到清理页确认</small></button>
+        <button type="button" class="auto-type" data-auto-type="space" aria-pressed="false"><strong>容量不足提醒</strong><small>剩余低于阈值时只提醒，不扫描也不删除文件</small></button>
+      </div>
+      <form id="automationForm" class="auto-card auto-form">
+        <p id="autoTypeNote" class="auto-note">定时扫描会扫描可清理项目，不会删除文件；有新结果时通知你，结果需要你到清理页重新扫描并确认。</p>
+        <div class="auto-form-row">
+          <label class="auto-field"><span>规则名称</span><input id="autoName" value="定时扫描" maxlength="120" required></label>
+          <label class="auto-field" id="autoDaysLabel"><span>每隔（天）</span><input id="autoDays" type="number" min="1" max="3650" step="1" value="7"></label>
+          <label class="auto-field" id="autoRepeatsLabel"><span>重复</span><select id="autoRepeats"><option value="true">重复</option><option value="false">只扫描一次</option></select></label>
+        </div>
+        <div class="auto-form-row" id="autoSpaceRow" hidden>
+          <label class="auto-field"><span>剩余低于（GB）</span><input id="autoThreshold" type="number" min="0.1" step="0.1" value="20"></label>
+          <label class="auto-field"><span>提醒方式</span><select id="autoRepeatsSpace"><option value="true">持续提醒</option><option value="false">只提醒一次</option></select></label>
+        </div>
+        <p class="auto-note">保存规则不会开启后台，需要你打开上方总开关。定时扫描只生成结果，请到清理页重新扫描核验后自行选择；容量提醒只发通知，不扫描也不删除。内容移入废纸篓后仍需手动清空才会释放空间。</p>
+        <div class="auto-form-actions">
+          <button class="primary" type="submit" id="automationSave">创建规则</button>
+          <button class="ghost" type="button" id="automationCancelEdit">重置表单</button>
+          <p id="automationSaveStatus" class="auto-status" role="status" aria-live="polite" hidden></p>
+        </div>
+      </form>
+      <h3>规则</h3><div id="automationRules"></div>
+      <h3>待确认与进行中</h3><div id="automationPending"></div>
+      <details class="set-more"><summary>历史记录与系统设置</summary>
+        <p>退出主界面后仍可按规则检查。休眠或关机期间不执行，恢复运行后合并检查一次。定时扫描只读；容量提醒只通知；任何规则都不会自动删除文件。</p>
+        <p id="automationStateDetail" role="status">点击刷新查看后台状态。</p>
+        <div class="management-tools"><button class="ghost" id="automationRefresh">刷新状态</button><button class="ghost" id="automationSettings">系统后台设置</button></div>
+        <h3>最近执行与提醒记录</h3><div id="automationHistory"></div>
+      </details>
+    </section>
+    <section class="card set-block" id="protectionBlock" aria-label="保护清单">
+      <div class="set-head"><h2 class="set-title">保护清单</h2><span class="set-status" id="protectionCount" role="status"></span></div>
+      <details class="set-more"><summary>详情</summary>
+        <p>这些项目会跨扫描、跨启动保留，相关上级和子目录也不会被清理。</p>
+        <div class="card" id="protectionRows"></div>
+        <div class="management-tools"><select id="protectionAdd" aria-label="从当前清单加入保护"></select><button class="ghost" id="protectionAddBtn" data-protect-add="1">加入保护</button></div>
+      </details>
+    </section>
+    <section class="card set-block" id="authorPanel" aria-label="作者的其他产品">
+      <div class="set-head"><h2 class="set-title">作者的其他产品</h2>
+        <label class="auto-switch"><input type="checkbox" role="switch" id="authorEnabled" checked aria-checked="true" aria-label="显示作者推荐"><span class="auto-switch-ui" aria-hidden="true"></span><span>显示作者推荐</span></label>
+      </div>
+      <div id="authorProducts" class="author-products" hidden></div>
+      <details class="set-more"><summary>推荐与公告设置</summary>
+        <label class="auto-switch"><input type="checkbox" role="switch" id="authorPopups" checked aria-checked="true" aria-label="接收作者公告弹窗"><span class="auto-switch-ui" aria-hidden="true"></span><span>接收作者公告弹窗</span></label>
+        <p>推荐可以随时关闭。公告可跳过，每天最多展示一次，不打断扫描、清理确认或引导；不会读取或上传扫描内容。</p>
+      </details>
+      <p id="authorStatus" role="status" aria-live="polite"></p>
+    </section>
+    <section class="card set-block" id="licenseBlock" aria-label="关于与更新">
+      <div class="set-head"><h2 class="set-title">关于与更新</h2><span class="set-status" id="licenseStatus" role="status">完整免费，无需注册或激活。</span><button class="ghost" id="licenseRefresh">版本信息</button></div>
+      <details class="set-more"><summary>详情</summary>
+        <p>图形界面与命令行完整免费，所有功能无需许可证。</p>
+        <p>反馈与支持：<a href="mailto:support@atlaspaces.com">support@atlaspaces.com</a></p>
+        <div class="management-tools"><button class="ghost" id="roomyUpdateCheck">检查更新</button><label><input type="checkbox" id="roomyUpdateAutomatic">自动检查新版本</label></div>
+        <p id="roomyUpdateStatus" role="status"></p>
+      </details>
+    </section>
+    <p id="maintenanceStatus" role="status" aria-live="polite"></p>
+  </section>
+</div></main>
+<div id="authorAnnouncement" class="author-announcement" role="dialog" aria-modal="true" aria-labelledby="authorPopupTitle" hidden>
+  <section class="author-popup"><div class="author-popup-head"><span>作者公告</span><button type="button" class="ghost" id="authorPopupClose">关闭</button></div>
+    <h2 id="authorPopupTitle"></h2><p id="authorPopupBody"></p>
+    <div class="author-popup-actions"><button type="button" class="ghost" id="authorPopupSkip">暂不查看</button><a class="primary" id="authorPopupLink" hidden></a></div>
+  </section>
+</div>
+<div id="onboarding" class="onboarding" role="dialog" aria-modal="true" aria-labelledby="onboardingTitle" hidden>
+  <div class="onboarding-veil" id="onboardingVeil" aria-hidden="true"></div>
+  <div class="onboarding-panel" id="onboardingPanelTop" aria-hidden="true"></div>
+  <div class="onboarding-panel" id="onboardingPanelBottom" aria-hidden="true"></div>
+  <div class="onboarding-panel" id="onboardingPanelLeft" aria-hidden="true"></div>
+  <div class="onboarding-panel" id="onboardingPanelRight" aria-hidden="true"></div>
+  <div class="onboarding-ring" id="onboardingRing" aria-hidden="true"></div>
+  <div class="onboarding-shield" id="onboardingShield" aria-hidden="true"></div>
+  <div class="onboarding-card" id="onboardingCard">
+    <p class="onboarding-count" id="onboardingCount" role="status" aria-live="polite"></p>
+    <h2 class="onboarding-title" id="onboardingTitle"></h2>
+    <p class="onboarding-text" id="onboardingText"></p>
+    <div class="onboarding-actions">
+      <button type="button" class="link" id="onboardingSkip" data-onboarding-action="skip">跳过</button>
+      <button type="button" class="ghost" id="onboardingPrev" data-onboarding-action="prev" hidden>上一步</button>
+      <button type="button" class="primary" id="onboardingNext" data-onboarding-action="next">开始引导</button>
+    </div>
+  </div>
+</div>
+<div id="sheet" hidden><div class="scrim" data-close="1"></div>
+  <aside class="panel" id="sheetPanel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1"><div class="sheet-head"><h2 id="sheetTitle"></h2><button class="ghost" id="sheetClose" data-close="1">关闭</button></div><div class="cap" id="sheetCap"></div><div class="card" id="sheetBody"></div>
+  <div class="confirm-actions" id="sheetActions" hidden><button class="primary" id="confirmRun" data-confirm-run disabled>确认清理</button><button class="ghost" data-close="1">取消</button></div></aside></div>
+<div id="historyDrawer" class="drawer" hidden><div class="scrim" data-drawer-close="1"></div>
+  <aside class="panel" id="historyPanel" role="dialog" aria-modal="true" aria-labelledby="historyTitle" tabindex="-1">
+    <div class="sheet-head"><h2 id="historyTitle">记录与恢复</h2>
+    <button type="button" class="icon-btn" id="exportReview" title="导出待清理清单" aria-label="导出待清理清单" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2.5M5 5.2 8 2.3l3 2.9M3 9.5v3A1.5 1.5 0 0 0 4.5 14h7a1.5 1.5 0 0 0 1.5-1.5v-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <span id="reviewStatus" class="review-status" role="status" hidden></span>
+    <button type="button" class="icon-btn" id="purge" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.2a1.4 1.4 0 0 0 1.4 1.3h3a1.4 1.4 0 0 0 1.4-1.3l.6-8.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="badge-n" id="purgeCount"></span></button>
+    <button class="icon-btn" id="refreshHistory" title="刷新记录" aria-label="刷新记录"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5V5h-2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button class="ghost" data-drawer-close="1" id="historyClose">关闭</button></div>
+    <p class="sub">移入废纸篓的内容尚未释放空间。永久删除或工具原生移除的内容无法在这里恢复。</p>
+    <div id="historyNote" class="feedback" role="status" aria-live="polite" hidden></div>
+    <h2 class="section-title">可以恢复</h2><div class="card" id="recoveryRows"></div>
+    <h2 class="section-title">最近操作</h2><div class="card" id="historyRows"></div>
+    <button class="link" id="openHistoryLog">在 Finder 中显示完整操作日志</button>
+  </aside></div>
+<script src="localization-en.js"></script>
+<script src="i18n.js"></script>
+<script src="language-ui.js"></script>
+<script src="author-ui.js"></script>
+<script src="cleanup-core.js"></script>
+<script src="tiles-core.js"></script>
+<script src="roomy-core.js"></script>
+<script src="home-ui.js"></script>
+<script src="management-core.js"></script>
+<script src="management-ui.js"></script>
+<script src="maintenance-ui.js"></script>
+<script src="preferences-ui.js"></script>
+<script src="automation-core.js"></script>
+<script src="automation.js"></script>
+<script src="onboarding.js"></script>
+<script>
+(() => {
+  'use strict';
+  window.RoomyI18n?.applyStatic(document);
+  const l10n=(parts,...values)=>globalThis.RoomyI18n ? globalThis.RoomyI18n.msg(parts,...values) : Array.isArray(parts) ? parts.map((part,index)=>part+(index<values.length?String(values[index]):'')).join('') : parts;
+
+  const { formatBytes, mergeChecked, confirmationPlan, canConfirm, resultText, purgeLabel, purgeConfirmText,
+          freshChecked, listUpdate, demoPayload, entryTier, isDefaultSelected, tierMoveTargets, canPick } = CleanupCore;
+  const LIVE = !!(window.native && window.native.available);
+  const $ = (id) => document.getElementById(id);
+  // 勾选状态只存在 state.checked 一处：方块主页（以及之后的看板）都读它、通过 onSelectionChange 改它
+  const state = { entries: [], checked: new Set(), known: new Set(), touched: new Set(), scanning: true, running: false,
+                  pending: { count: 0, size: 0 }, generation: 0, fromCache: false, stale: false,
+                  sheet: null, sheetOpener: null, acks: new Set(), health: undefined, earlyReports: [],
+                  view: 'cleanup', protections: [], recoverable: [], operations: [], sessionOps: [], drawer: false, historyAlert: false, historyNote: '',
+                  loadingDetails: false, detailsError: '', protectionsLoadError: '', protectionError: '', scanError: '', exporting: false, review: null,
+                  stages: {}, stageGeneration: 0, scannedAt: null, unreadable: null, scanToken: 0, cancelled: false, cancelling: false,
+                  rootSettings: { automatic: [], manual: [], effective: [], warnings: [] }, rootBusy: false, rootError: '', scanRootWarnings: null };
+  const management = typeof ManagementUI === 'undefined' ? null : ManagementUI.create({document, native: LIVE ? native : null,
+    confirm: text => confirm(text), alert: text => alert(text), notify: showFeedback, isBusy: () => state.running,
+    onBusy: busy => { state.running = busy; render(); },
+    onResult: result => { if(result.pendingTrash)state.pending=result.pendingTrash; state.stale=true; render(); }});
+
+  const preferences = typeof PreferencesUI === 'undefined' ? null : PreferencesUI.create({document, native: LIVE ? native : null,
+    isBusy: () => state.running, confirm: text => confirm(text), onChange: payload => {
+      if (payload.tierEntries) {
+        // 换档后用新档位重算默认勾选；档位没变的条目保留用户已有的选择
+        const before = new Map(state.entries.map(e => [e.id, e.tier]));
+        state.entries = payload.tierEntries;
+        state.checked = new Set(state.entries.filter(e => {
+          if (!canPick(e)) return false;
+          if (before.get(e.id) !== e.tier) { state.touched.delete(e.id); return isDefaultSelected(e); }
+          return state.checked.has(e.id);
+        }).map(e => e.id));
+        state.review = null;
+        if (payload.warnings?.length) showFeedback(payload.warnings.join('；'));
+      } else state.entries = PreferencesUI.applyAdvice(state.entries, payload);
+      render();
+    }});
+  const maintenance = typeof MaintenanceUI === 'undefined' ? null : MaintenanceUI.create({document, native: LIVE ? native : null, confirm: text => confirm(text), onBusy: value => { state.running = value; render(); }, isBusy: () => state.running, notify: showFeedback, onRescan: () => { setView('cleanup'); scan(); }, onNavigate: view => setView(view)});
+  // 首次引导：欢迎弹窗 + 四步真实目标圈选，只碰 localStorage，不调用原生、不申请权限、不改任何勾选
+  const onboarding = typeof Onboarding === 'undefined' ? null : Onboarding.create({ document, externalKeyboard: true, window,
+    storage: { getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) },
+    isModalOpen: () => !!(state.sheet || state.drawer || window.RoomyAuthor?.open || !$('homeDetail').hidden || !$('homeAlert').hidden || !$('healthPop').hidden),
+    focusAfter: () => (state.view === 'cleanup' && $('homeRun') && !$('homeRun').disabled)
+      ? $('homeRun') : document.querySelector('.workspace-nav [aria-selected="true"]'),
+    // 从设置重看时，前三步的目标在清理页：只切页，不点击按钮、不扫描、不申请权限
+    onStep: step => {
+      if (step && ['scan', 'available', 'run'].includes(step.id) && state.view !== 'cleanup') setView('cleanup');
+    },
+    onClose: () => render() });
+  const home = typeof HomeUI === 'undefined' ? null : HomeUI.create({ document, native: LIVE ? native : null, core: CleanupCore,
+    tiles: TilesCore, layout: RoomyCore.layoutTreemap, timers: { set: (fn, ms) => setTimeout(fn, ms), clear: id => clearTimeout(id) }, openPermissions: maintenance ? () => maintenance.openSettings() : undefined,
+    // 文件夹视图没有可统计的扫描时，代理首页那个已经受范围保护的重扫按钮，不在这里另开扫描
+    onScan: () => { const button = $('homeRefresh'); if (button && typeof button.click === 'function') button.click(); },
+    // 记住上次的视图和排列；读写失败（私密模式、禁用站点数据）由 HomeUI 吞掉
+    storage: { getItem: key => localStorage.getItem(key), setItem: (key, value) => localStorage.setItem(key, value) },
+    onMove: (list, tier) => moveEntries(list, tier),
+    onSelectionChange: (next, ids) => {
+      if (selectionFrozen()) return;
+      state.checked = next; ids.forEach(id => state.touched.add(id)); render();
+    } });
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  // 执行中、缓存结果、重新扫描期间的旧清单都不能改选择
+  function selectionFrozen() { return state.running || state.fromCache || state.stale; }
+  const languageUI = typeof LanguageUI === 'undefined' ? null : LanguageUI.create({document, i18n: window.RoomyI18n,
+    native: LIVE ? native : null,
+    isBusy: () => state.scanning || state.running || state.rootBusy || state.exporting || state.cancelling ||
+      !!state.sheet || state.drawer || !!onboarding?.state.open || !!window.RoomyAutomation?.busy ||
+      !!management?.busy || !!maintenance?.busy || !!preferences?.busy || !!window.RoomyAuthor?.busy });
+
+  window.RoomyLanguageUI = languageUI;
+  const authorUI = typeof AuthorUI === 'undefined' ? null : AuthorUI.create({document, window, i18n: window.RoomyI18n,
+    native: LIVE ? native : null, modalChanged: () => render(),
+    isBusy: () => state.scanning || state.running || state.rootBusy || state.exporting || state.cancelling ||
+      !!state.sheet || state.drawer || !!onboarding?.state.open || !!window.RoomyAutomation?.busy ||
+      !!management?.busy || !!maintenance?.busy || !!preferences?.busy ||
+      !$('homeDetail').hidden || !$('homeAlert').hidden || !$('healthPop').hidden });
+  window.RoomyAuthor = authorUI;
+
+  function renderCodeRoots() {
+    const settings = state.rootSettings;
+    const disabled = state.running || state.scanning || state.rootBusy || !LIVE;
+    $('codeRootAdd').disabled = disabled; $('codeRootChoose').disabled = disabled;
+    $('codeRootPath').disabled = disabled; $('codeRootReselect').disabled = disabled;
+    // 首次启动选过以后，扫描范围只认手动列表；自动发现的位置只作参考
+    $('codeRootScope').textContent = settings.chosen
+      ? l10n('手动代码目录只扫描下面列出的目录；自动发现的位置只作参考，不会扫描。已支持工具自带的工作区仍按原范围统计。移出列表不会删除文件。')
+      : l10n('手动目录会与自动发现的位置合并。移出手动列表不会删除文件；自动发现的位置仍可能被扫描；已支持工具自带的工作区仍按原范围统计。');
+    const warnings = state.scanRootWarnings ?? settings.warnings ?? [];
+    $('homeRootWarning').hidden = warnings.length === 0;
+    $('homeRootWarningText').textContent = warnings.length ? l10n('部分代码目录未纳入扫描。') + warnings.join('；') : '';
+    $('homeRootReselect').disabled = disabled;
+    $('codeRootError').textContent = state.rootError || (settings.warnings || []).join('；');
+    $('codeRootManual').innerHTML = (settings.manual || []).map(root =>
+      `<p><code>${esc(root.path)}</code> · ${esc(root.state === 'available' ? l10n('已保存') : root.reason)} ` +
+      l10n`<button class="link" data-code-root-remove="${esc(root.path)}" ${disabled ? 'disabled' : ''}>移出手动列表</button></p>`).join('') || l10n('<p>尚未添加手动代码目录。</p>');
+    $('codeRootAutomatic').innerHTML = (settings.automatic || []).map(path => `<p><code>${esc(path)}</code></p>`).join('') || l10n('<p>尚未发现代码目录，可输入路径或选择文件夹。</p>');
+  }
+
+  async function updateCodeRoots(method, args) {
+    if (!LIVE || state.running || state.scanning || state.rootBusy) return;
+    state.rootBusy = true; state.rootError = ''; render();
+    try {
+      const settings = await native.call(method, args || {});
+      if (settings.cancelled) return;
+      state.rootSettings = settings;
+      state.checked.clear(); state.known.clear(); state.touched.clear(); state.review = null;
+      state.stale = true;
+      $('codeRootPath').value = '';
+      if (settings.chosen === false) {
+        showFeedback(l10n('代码目录已保存。选择扫描范围后再开始扫描。'));
+        render();
+        return;
+      }
+      showFeedback(l10n('代码目录已保存，正在重新扫描。移出扫描列表不会删除文件。'));
+      await scan();
+    } catch (error) { state.rootError = error.message; }
+    finally { state.rootBusy = false; render(); }
+  }
+  async function saveCodeRoot() {
+    const path = $('codeRootPath').value;
+    if (!path.trim()) { state.rootError = l10n('请输入代码目录路径，或选择文件夹。'); renderCodeRoots(); return; }
+    await updateCodeRoots('cleanupCodeRootAdd', { paths: [path] });
+  }
+  async function chooseCodeRoot() { await updateCodeRoots('cleanupCodeRootChoose'); }
+  async function removeCodeRoot(path) { await updateCodeRoots('cleanupCodeRootRemove', { path }); }
+
+  // 提示只属于发出它的页面：换了页面就收起，不把一句话带到别的页面的首屏
+  let feedbackView = null;
+  function showFeedback(message) { $('feedback').textContent = message; $('feedback').hidden = !message; feedbackView = message ? state.view : null; }
+  // 保护清单的增删都要一份最新的清单：扫描中、缓存或过期时原生返回的条目会把主页换成空的或旧的
+  function protectionBlocked() { return state.running || state.scanning || state.fromCache || state.stale; }
+  async function protectItem(id, protectedValue) {
+    if (protectionBlocked()) return;
+    state.running = true; render();
+    let preferenceWarnings = [];
+    try {
+      if (LIVE) {
+        const r = await native.call('cleanupProtect', { id, protected: protectedValue });
+        state.protections = r.protections || []; state.entries = r.entries || state.entries;
+        preferenceWarnings = r.warnings || [];
+      } else {
+        const e = state.entries.find(e => e.id === id);
+        if (protectedValue && e) { state.protections.push({ id, title: e.title, path: e.path }); e.userProtected = true; e.selectable = false; }
+        else { state.protections = state.protections.filter(e => e.id !== id); if (e) { e.userProtected = false; e.selectable = true; } }
+      }
+      state.checked = new Set(state.entries.filter(e => canPick(e) && state.checked.has(e.id)).map(e => e.id));
+      showFeedback([protectedValue ? l10n('已加入保护清单，以后的扫描也不会清理它。') : l10n('已解除保护，请重新选择需要处理的项目。'), ...preferenceWarnings].join('；'));
+    } catch (err) { alert(err.message); }
+    finally { state.running = false; render(); }
+  }
+  // 保护清单和删除记录各读各的：一边失败不会清掉另一边
+  async function loadDetails() {
+    if (state.loadingDetails) return;
+    state.loadingDetails = true; state.detailsError = ''; state.protectionsLoadError = ''; render();
+    try {
+      if (LIVE) {
+        const [protections, history] = await Promise.allSettled([native.call('cleanupProtections'), native.call('cleanupHistory')]);
+        if (protections.status === 'fulfilled') state.protections = protections.value || [];
+        else state.protectionsLoadError = protections.reason?.message || String(protections.reason);
+        if (history.status === 'fulfilled') { state.recoverable = history.value.recoverable || []; state.operations = history.value.operations || []; }
+        else state.detailsError = history.reason?.message || String(history.reason);
+      }
+    } finally { state.loadingDetails = false; render(); }
+  }
+  async function restoreItem(id) {
+    const item = state.recoverable.find(e => e.id === id);
+    if (!item || !item.canRestore || state.running || !confirm(l10n`将“${item.title}”还原到原位置？\n${item.originalPath}\n\n原位置已有同名内容时不会覆盖。`)) return;
+    state.running = true; render();
+    try {
+      const r = LIVE ? await native.call('cleanupRestore', { id }) : {};
+      state.recoverable = state.recoverable.filter(e => e.id !== id);
+      if (r.pendingTrash) state.pending = r.pendingTrash;
+      state.historyNote = [r.note || l10n('已还原到原位置。'), ...(r.warnings || [])].join('；');
+    } catch (err) { alert(err.message); }
+    finally { state.running = false; render(); }
+    if (LIVE && !state.recoverable.some(e => e.id === id)) { await loadDetails(); scan(); }
+  }
+  function dateText(value) {
+    if (!value) return '';
+    const d = new Date(value); return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleString((globalThis.RoomyI18n?.locale || 'zh-CN'));
+  }
+  function operationLabel(e) {
+    if (e.label) return e.label;
+    if (e.source === 'restore') return l10n('还原到原位置');
+    if (e.source === 'purge') return l10n('永久删除');
+    if (e.trashedTo) return l10n('移入废纸篓');
+    return e.action === 'none' ? l10n('跳过不可处理的项目') : l10n('工具原生移除');
+  }
+  // 可以加入保护的：当前清单里能选、还没保护、不是"不能删"的项目，大的在前
+  function protectCandidates() {
+    return state.entries.filter(e => e.id && canPick(e) && e.path)
+      .sort((a, b) => (b.size || 0) - (a.size || 0)).slice(0, 200);
+  }
+  function renderDetails() {
+    const empty = message => `<p class="empty-state">${esc(message)}</p>`;
+    const pending = state.loadingDetails ? empty(l10n('正在读取…')) : state.detailsError ? empty(l10n`读取失败：${state.detailsError}`) : '';
+    const pendingProtections = state.loadingDetails ? empty(l10n('正在读取…')) : state.protectionsLoadError ? empty(l10n`读取失败：${state.protectionsLoadError}`) : '';
+    $('protectionCount').textContent = pendingProtections ? '' : String(state.protections.length);
+    // 运行中、扫描中、清单来自缓存或已过期时不能加入或解除保护（清单里的条目可能已经不是现在的样子）
+    const outdated = state.scanning || state.fromCache || state.stale;
+    const addOff = protectionBlocked() || !protectCandidates().length;
+    $('protectionAdd').disabled = addOff; $('protectionAddBtn').disabled = addOff;
+    $('protectionAddBtn').title = outdated ? l10n('清单不是最新的，重新扫描后再加入保护') : '';
+    const unprotectAttrs = protectionBlocked() ? ` disabled${outdated ? l10n(' title="清单不是最新的，重新扫描后再解除保护"') : ''}` : '';
+    $('protectionAdd').innerHTML = protectCandidates().map(e => `<option value="${esc(e.id)}">${esc(e.title)} · ${formatBytes(e.size || 0)}</option>`).join('') || l10n('<option value="">当前清单里没有可加入的项目</option>');
+    $('protectionRows').innerHTML = pendingProtections || (state.protections.length ? state.protections.map(e => l10n`<div class="record-row"><div class="record-head"><strong>${esc(e.title)}</strong><button class="ghost" data-unprotect="${esc(e.id)}"${unprotectAttrs}>解除保护</button></div><p class="path">${esc(e.path || l10n('工具管理的项目'))}</p></div>`).join('') : empty(l10n('还没有保护项目。')));
+    $('recoveryRows').innerHTML = pending || (state.recoverable.length ? state.recoverable.map(e => l10n`<div class="record-row"><div class="record-head"><strong>${esc(e.title)}</strong><span>${formatBytes(e.size || 0)}</span></div><p class="path">${esc(e.originalPath || l10n('未记录原路径'))}</p><p>${esc(dateText(e.at))}${!e.canRestore ? l10n(' · 旧记录信息不完整，请在废纸篓中手动还原') : ''}${e.note ? ` · ${esc(e.note)}` : ''}</p><div class="record-actions"><button class="ghost" data-restore="${esc(e.id)}" ${!e.canRestore || state.running ? 'disabled' : ''}>还原到原位置</button><button class="link" data-reveal="${esc(e.trashPath)}">在废纸篓中显示</button></div></div>`).join('') : empty(l10n('没有可以恢复的内容。移入废纸篓后，会在这里显示。')));
+    const operations = [...state.sessionOps, ...state.operations];
+    $('historyRows').innerHTML = pending || (operations.length ? operations.map(e => `<div class="record-row"><div class="record-head"><strong>${esc(e.title || l10n('清理操作'))}</strong><span>${e.ok === false ? l10n('未完成') : l10n('已完成')}</span></div><p>${esc(dateText(e.at || e.time))} · ${esc(operationLabel(e))}</p><p>${esc(e.message || e.error || e.note || '')}</p>${e.path ? `<p class="path">${esc(e.path)}</p>` : ''}</div>`).join('') : empty(l10n('还没有操作记录。')));
+    $('refreshHistory').disabled = state.running || state.loadingDetails;
+    $('historyNote').textContent = state.historyNote; $('historyNote').hidden = !state.historyNote;
+  }
+  // 本次运行里的清理、永久删除结果：主页只闪一个短状态，详细的文字记在这里（失败的让历史图标亮小红点，打开抽屉才算看过）
+  function recordOp({ title, label, ok, message, warn = false }) {
+    state.sessionOps = [{ title, label, ok, message, at: new Date().toISOString() }, ...state.sessionOps].slice(0, 20);
+    if (!ok || warn) state.historyAlert = true;   // 成功但带提示的也亮点，免得提示被悄悄略过
+  }
+  function openHistory() {
+    if (state.drawer) return;
+    state.drawer = true; state.historyAlert = false; state.historyNote = '';
+    home?.closePops();
+    render(); loadDetails();
+    $('historyPanel').focus();
+  }
+  function closeHistory() {
+    if (!state.drawer) return;
+    state.drawer = false; render();
+    $('homeHistory').focus();
+  }
+  function setView(view) {
+    if (!['cleanup', 'apps', 'growth', 'settings'].includes(view)) return;
+    const changed = state.view !== view;   // 同一页重复调用不打断正在读的滚动位置
+    if (feedbackView && feedbackView !== view) showFeedback('');
+    state.view = view; state.sheet = null; state.drawer = false; render();
+    // 真正换页才回到顶部：滚动容器是 appMain（body 不滚动）
+    if (changed) { const main = $('appMain'); if (main) main.scrollTop = 0; }
+    if (view === 'apps') management?.open(view);
+    if (view === 'growth') { maintenance?.loadGrowth(); maintenance?.refreshOverview(); }
+    if (view === 'settings') { maintenance?.open(); preferences?.open(); loadDetails(); }
+  }
+
+  function apply(payload) {
+    const u = listUpdate({ generation: state.generation, stale: state.stale }, payload);
+    if (!u.accept) return;   // 旧批次晚到的结果
+    const entries = payload.entries || [];
+    if (payload.fromCache) {
+      // 缓存只是展示：勾选用当时的默认值，但不算"见过"，新结果到了按新默认重算
+      state.fromCache = true;
+      if ('health' in payload) state.health = payload.health;
+      state.scannedAt = payload.scannedAt || null;
+      if ('overview' in payload) state.unreadable = unreadableOf(payload.overview);
+      state.checked = new Set(entries.filter(isDefaultSelected).map((x) => x.id));
+    } else if (state.fromCache) {
+      state.fromCache = false; state.health = undefined; state.scannedAt = null; state.unreadable = null;
+      state.checked = freshChecked(entries, state.checked, state.touched);
+      entries.forEach((x) => state.known.add(x.id));
+    } else {
+      // 用户亲手改过的保留，新出现的按默认规则选
+      state.checked = mergeChecked(entries, state.checked, state.known, state.touched);
+    }
+    if (payload.generation > state.generation) state.generation = payload.generation;
+    for (const early of state.earlyReports.filter(x => x.generation === state.generation)) mergeReport(early);
+    state.earlyReports = state.earlyReports.filter(x => x.generation > state.generation);
+    state.stale = u.stale;
+    state.entries = entries;
+    state.protectionError = payload.protectionError || '';
+    if (payload.rootSettings) state.rootSettings = payload.rootSettings;
+    if (Array.isArray(payload.codeRootWarnings)) {
+      state.scanRootWarnings = payload.codeRootWarnings;
+      state.rootError = payload.codeRootWarnings.join('；');
+    }
+    if (payload.preferenceWarning) showFeedback(payload.preferenceWarning);
+    state.scanning = !!payload.scanning || !!payload.fromCache;
+    if (payload.pendingTrash) state.pending = payload.pendingTrash;
+    render();
+  }
+
+  // 健康提醒：记下来交给主页画小红点和浮层。事件可能先于对应清单到达：新一批的先存着
+  function mergeReport(p) {
+    if ('health' in p) state.health = p.health;
+    if ('overview' in p) state.unreadable = unreadableOf(p.overview);
+  }
+  // 读不到的目录（多半是没开完全磁盘访问权限）：主页的警示图标和浮层用
+  function unreadableOf(overview) {
+    const paths = overview && Array.isArray(overview.unreadableHints) ? overview.unreadableHints : [];
+    const count = paths.length + ((overview && overview.unreadableSystemCount) || 0);
+    return count ? { paths, count } : null;
+  }
+  function acceptReport(p) {
+    if (p.generation < state.generation) return;
+    if (p.generation > state.generation) { state.earlyReports.push(p); return; }
+    mergeReport(p); renderTopBar(); updateHome();
+  }
+  // 扫描阶段：只用来画进度环和阶段图标。比当前新的一批清掉旧的，更旧的丢掉
+  function acceptStage(p) {
+    if (p.generation < state.stageGeneration) return;
+    if (p.generation > state.stageGeneration) { state.stageGeneration = p.generation; state.stages = {}; }
+    state.stages[p.stage] = { state: p.state, seconds: p.seconds };
+    updateHome();
+  }
+  function updateHome() {
+    if (!home) return;
+    home.update({ entries: state.entries, checked: state.checked, frozen: selectionFrozen(), movable: canMove(), status: {
+      scanning: state.scanning, fromCache: state.fromCache, stale: state.stale, cancelled: state.cancelled, stages: state.stages, scannedAt: state.scannedAt,
+      generation: state.generation,
+      refreshBlocked: refreshBlocked(), errors: [state.scanError].filter(Boolean), protection: state.protectionError, unreadable: state.unreadable,
+      health: state.health } });
+  }
+
+  function renderTopBar() {
+    // Once an exported selection changes, require a new export even if it later looks identical.
+    if (reviewChanged()) state.review.invalidated = true;
+    $('exportReview').disabled = !canExportReview();
+    $('reviewStatus').hidden = !state.review;
+    $('reviewStatus').textContent = !state.review ? '' : reviewChanged() ? l10n('需重新导出') : l10n('清单已导出');
+    const label = purgeLabel(state.pending);
+    $('purge').hidden = !label;
+    $('purge').title = label || '';
+    $('purge').setAttribute('aria-label', label || '');
+    $('purge').disabled = state.running || state.scanning;
+    $('purgeCount').textContent = label ? String(state.pending.count) : '';
+    $('openSpaceMap').disabled = state.running || state.scanning || state.exporting || state.rootBusy;
+    $('homeHistory').className = state.historyAlert ? 'icon-btn dot' : 'icon-btn';
+    // 废纸篓里还有东西：中性数字角标 + 提示，红点只留给失败和提示
+    const pending = state.pending.count || 0, historyTitle = pending ? l10n`删除记录与恢复 · 废纸篓 ${pending} 项` : l10n('删除记录与恢复');
+    $('homeHistory').title = historyTitle; $('homeHistory').setAttribute('aria-label', historyTitle);
+    $('homeHistoryCount').hidden = !pending; $('homeHistoryCount').textContent = pending ? String(pending) : '';
+  }
+
+  function render() {
+    languageUI?.render();
+    $('home').hidden = state.view !== 'cleanup';
+    $('appsView').hidden = state.view !== 'apps';
+    $('historyDrawer').hidden = !state.drawer;
+    $('growthView').hidden = state.view !== 'growth';
+    $('settingsView').hidden = state.view !== 'settings';
+    $('rootInvite').hidden = state.view !== 'cleanup' || !(LIVE && state.rootSettings && state.rootSettings.chosen === false);
+    // 记录抽屉、确认面板或引导弹窗打开时，背后的侧栏和页面不可点、不可聚焦；引导层自己在 appMain 外面
+    const modal = state.drawer || state.sheet === 'confirm' || state.sheet === 'roots' || !!window.RoomyAuthor?.open || !!(onboarding && onboarding.state.open);
+    $('appSidebar').inert = modal; $('appMain').inert = modal;
+    document.querySelectorAll('.workspace-nav [data-view]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.view === state.view)));
+    renderCodeRoots();
+    renderDetails();
+    renderTopBar();
+    renderSheet();
+    updateHome();
+    const runOff = cleanupBlocked() || state.rootBusy || !cleanupIds().length;
+    $('homeRun').disabled = runOff; $('homeRunTop').disabled = runOff;
+  }
+
+  // 换档：看板拖动调用 moveEntries，沿用原生 cleanupTierSet 的约定和提示文字
+  const MOVE_LABELS = { obsolete: l10n('A 放心清'), rebuildable: l10n('B 可选清'), review: l10n('C 确认后清') };
+  // 扫描中、缓存和旧清单（stale）都不能换档：条目 id 对不上新清单
+  function canMove() { return LIVE && !state.running && !state.scanning && !state.fromCache && !state.stale; }
+  async function moveEntries(list, tier) {
+    if (!MOVE_LABELS[tier] || !canMove()) return;
+    const { movable, skipped } = tierMoveTargets(list);
+    const notes = [];
+    if (skipped.length) notes.push(l10n('不能删的项目不能换档'));
+    const movedIds = new Set(), errors = [], unchanged = [];
+    let keyless = 0, last = null;
+    if (movable.length) {
+      state.running = true; render();
+      for (const e of movable) {
+        try {
+          const r = await native.call('cleanupTierSet', { id: e.id, tier });
+          if (r && r.unchanged) { unchanged.push(r.notice || l10n('已经在这一档')); if (Array.isArray(r.entries)) last = r.entries; continue; }
+          movedIds.add(e.id);
+          if (r && r.remembered === false) keyless++;
+          if (r && Array.isArray(r.entries)) last = r.entries;
+        } catch (err) { if (!errors.includes(err.message)) errors.push(err.message); }
+      }
+      state.running = false;
+    }
+    if (movedIds.size) {
+      const entries = last || state.entries.map(e => movedIds.has(e.id) ? { ...e, tier, defaultChecked: tier === 'obsolete' } : e);
+      state.entries = entries;
+      movedIds.forEach(id => state.touched.delete(id));   // 换档后由新档位的默认值决定勾选
+      state.checked = mergeChecked(entries, state.checked, state.known, state.touched);
+      for (const e of entries) if (movedIds.has(e.id) && tier === 'obsolete' && canPick(e) && entryTier(e) === 'obsolete') state.checked.add(e.id);
+      state.review = null;
+      notes.unshift(l10n`已移 ${movedIds.size} 项到「${MOVE_LABELS[tier].slice(2)}」`);
+    } else if (last) state.entries = last;
+    if (keyless) notes.push(l10n`有 ${keyless} 项无法归类，只对本次生效`);
+    if (unchanged.length && !movedIds.size) notes.push(unchanged[0]);
+    notes.push(...errors);
+    showFeedback(notes.join('；'));
+    render();
+  }
+
+  // 确认按钮不放进 sheetBody：勾选时只改按钮状态，不重写正文，键盘焦点才不会丢
+  function confirmEnabled(plan) { return canConfirm(plan, state.acks) && !cleanupBlocked() && cleanupIds().length > 0; }
+  function renderConfirmSheet() {
+    const plan = confirmationPlan(state.entries, state.checked);
+    // 只保留仍在清单里的逐项确认：取消选中又重新选中的 C 档项要重新勾
+    const valid = new Set(plan.reviewItems.flatMap(i => [i.id, `${i.id}:permanent`]));
+    state.acks = new Set([...state.acks].filter(id => valid.has(id)));
+    const focused = typeof document.activeElement?.dataset?.ack === 'string' ? document.activeElement.dataset.ack : null;
+    const approx = plan.approx ? l10n('约 ') : '';
+    $('sheetTitle').textContent = l10n('确认清理');
+    $('sheetCap').textContent = state.review ? l10n('你已核实导出的待清理清单，并同意处理其中的全部已选项。') : l10n('清理前请确认下面的内容。');
+    const ack = (id, label, cls = '') => `<label class="${cls}"><input type="checkbox" data-ack="${esc(id)}" ${state.acks.has(id) ? 'checked' : ''}>${label}</label>`;
+    const review = plan.reviewItems.length ? l10n`<p class="cap">以下为确认后清的项目，请逐项勾选</p><div class="confirm-list">${plan.reviewItems.map(i =>
+      `<div class="confirm-item">${ack(i.id, `<span>${esc(i.title || i.id)} · ${approx}${formatBytes(i.size)}${i.reversible ? l10n('（移到废纸篓）') : ''}</span>`)}${
+        i.reversible ? '' : ack(`${i.id}:permanent`, l10n('<span>我知道找不回</span>'), 'perm-ack')}</div>`).join('')}</div>` : '';
+    $('sheetBody').innerHTML = l10n`<div class="body"><p class="confirm-line">移到废纸篓：${approx}${formatBytes(plan.trashBytes)}（可找回）</p>${
+      plan.permanentBytes ? l10n`<p class="confirm-line perm">永久删除：${approx}${formatBytes(plan.permanentBytes)}（找不回）</p>` : ''}${review}</div>`;
+    $('sheetActions').hidden = false;
+    $('confirmRun').disabled = !confirmEnabled(plan);
+    if (focused && typeof $('sheetBody').querySelector === 'function') {   // 重绘后把焦点还给同一个勾选框
+      const again = $('sheetBody').querySelector(`[data-ack="${focused.replace(/["\\]/g, '\\$&')}"]`);
+      if (again) again.focus();
+    }
+  }
+
+  // 代码目录选择：用户主动打开（可以多个，也可以一个都不选），确认后才保存为扫描范围。
+  // 候选是自动发现的位置和已保存的目录；未配置时全部勾上，之后打开时勾的是当前范围
+  function openRootPicker(opener) {
+    const unconfigured = !!(state.rootSettings && state.rootSettings.chosen === false);
+    if (!LIVE || state.running || state.rootBusy || (state.scanning && !unconfigured)) return;
+    const settings = state.rootSettings || {};
+    const manual = settings.manual || [];
+    const saved = manual.filter(r => r.state === 'available').map(r => r.path);
+    const excluded = new Set(manual.filter(r => r.state !== 'available').map(r => r.path));
+    const candidates = [...new Set([...manual.map(r => r.path), ...(settings.automatic || [])])];
+    const checked = settings.chosen ? saved : candidates.filter(path => !excluded.has(path));
+    state.rootPick = { candidates, checked: new Set(checked), busy: false, error: '' };
+    state.sheet = 'roots'; state.sheetOpener = opener || (unconfigured ? 'rootInviteChoose' : 'codeRootReselect');
+    render(); $('sheetPanel').focus();
+  }
+  function rootPickLabel(pick) {
+    const n = pick.candidates.filter(p => pick.checked.has(p)).length;
+    return n ? l10n`扫描这 ${n} 个目录` : l10n('不扫代码目录，继续');
+  }
+  function renderRootPicker() {
+    const pick = state.rootPick;
+    if (!pick) return;
+    $('sheetTitle').textContent = l10n('选择代码目录');
+    $('sheetCap').textContent = l10n('在选中的目录里找 node_modules、构建产物和 worktree；已支持工具自带的工作区仍按原范围统计。可以多选，也可以一个都不选。');
+    const rows = pick.candidates.map(path => l10n`<div class="confirm-item"><label><input type="checkbox" data-root-pick="${esc(path)}" aria-label="扫描 ${esc(path)}" ${pick.checked.has(path) ? 'checked' : ''} ${pick.busy ? 'disabled' : ''}><code>${esc(path)}</code></label></div>`).join('');
+    $('sheetBody').innerHTML = `<div class="confirm-list">${rows || l10n('<p>没有自动发现代码目录，可以添加文件夹，也可以直接继续。</p>')}</div>` +
+      `<p role="status" aria-live="polite">${esc(pick.error)}</p>` +
+      `<div class="confirm-actions"><button class="primary" id="rootPickConfirm" data-root-pick-confirm ${pick.busy ? 'disabled' : ''}>${esc(rootPickLabel(pick))}</button>` +
+      l10n`<button class="ghost" data-root-pick-add ${pick.busy ? 'disabled' : ''}>添加文件夹…</button></div>`;
+  }
+  async function addRootPickFolders() {
+    const pick = state.rootPick;
+    if (!pick || pick.busy) return;
+    pick.busy = true; pick.error = ''; render();
+    try {
+      const result = await native.call('cleanupCodeRootPick');
+      for (const path of result.paths || []) { if (!pick.candidates.includes(path)) pick.candidates.push(path); pick.checked.add(path); }
+    } catch (error) { pick.error = error.message; }
+    finally { pick.busy = false; render(); }
+  }
+  async function confirmRootPicker() {
+    const pick = state.rootPick;
+    if (!pick || pick.busy) return;
+    // 保存的就是屏幕上勾着的：以复选框为准，不只信内存里的集合
+    for (const box of document.querySelectorAll('[data-root-pick]')) box.checked ? pick.checked.add(box.dataset.rootPick) : pick.checked.delete(box.dataset.rootPick);
+    pick.busy = true; pick.error = ''; render();
+    try {
+      state.rootSettings = await native.call('cleanupCodeRootSetup', { paths: pick.candidates.filter(p => pick.checked.has(p)) });
+      state.rootPick = null; state.sheet = null;
+      state.checked.clear(); state.known.clear(); state.touched.clear(); state.review = null; state.stale = true;
+      render(); returnSheetFocus();
+      await scan();
+    } catch (error) { pick.busy = false; pick.error = error.message; render(); }
+  }
+
+  // 关上确认面板后焦点回到打开它的那个腾出按钮（主页底部或看板顶栏）
+  function closeSheet() {
+    if (!state.sheet) return;
+    // 目录选择是用户主动打开的，随时可以取消；取消不保存选择，也不扫描
+    if (state.sheet === 'roots') { if (!state.rootPick || state.rootPick.busy) return; state.rootPick = null; }
+    state.sheet = null; state.acks = new Set(); render();
+    returnSheetFocus();
+  }
+  function returnSheetFocus() {
+    const opener = state.sheetOpener; state.sheetOpener = null;
+    if (opener) $(opener).focus();
+  }
+
+  function renderSheet() {
+    $('sheetActions').hidden = true;
+    $('sheetClose').hidden = false;
+    if (state.sheet === 'roots') { $('sheet').hidden = false; renderRootPicker(); return; }
+    if (state.sheet !== 'confirm') { $('sheet').hidden = true; return; }
+    $('sheet').hidden = false;
+    renderConfirmSheet();
+  }
+
+  function reviewSelection() {
+    return state.entries.filter(e => canPick(e) && state.checked.has(e.id)).sort((a,b) => a.id.localeCompare(b.id));
+  }
+  function reviewFingerprint() { return JSON.stringify(reviewSelection()); }
+  function reviewChanged() {
+    return !!(state.review && (state.review.invalidated || state.review.fingerprint !== reviewFingerprint()));
+  }
+  function canExportReview() {
+    return LIVE && !state.running && !state.exporting && !state.scanning && !state.fromCache && !state.stale && !state.protectionError && reviewSelection().length > 0;
+  }
+
+  document.addEventListener('change', (ev) => {
+    const d = ev.target.dataset || {};
+    // 代码目录的勾选只改按钮文字，不重绘列表（焦点留在当前复选框）
+    if (typeof d.rootPick === 'string' && state.sheet === 'roots' && state.rootPick && !state.rootPick.busy) {
+      ev.target.checked ? state.rootPick.checked.add(d.rootPick) : state.rootPick.checked.delete(d.rootPick);
+      $('rootPickConfirm').textContent = rootPickLabel(state.rootPick);
+      return;
+    }
+    if (state.running || !d.ack || state.sheet !== 'confirm') return;
+    ev.target.checked ? state.acks.add(d.ack) : state.acks.delete(d.ack);
+    $('confirmRun').disabled = !confirmEnabled(confirmationPlan(state.entries, state.checked));   // 只改按钮，不重绘正文
+  });
+
+  document.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-drawer-close]')) { closeHistory(); return; }
+    const view = ev.target.closest('[data-view]');
+    if (view) { setView(view.dataset.view); return; }
+    const removeRoot = ev.target.closest('[data-code-root-remove]');
+    if (removeRoot) { removeCodeRoot(removeRoot.dataset.codeRootRemove); return; }
+    if (ev.target.closest('[data-protect-add]')) { const id = $('protectionAdd').value; if (id) protectItem(id, true); return; }
+    const unprotect = ev.target.closest('[data-unprotect]');
+    if (unprotect) { protectItem(unprotect.dataset.unprotect, false); return; }
+    const restore = ev.target.closest('[data-restore]');
+    if (restore) { restoreItem(restore.dataset.restore); return; }
+    if (ev.target.closest('[data-confirm-run]')) { runCleanup(); return; }
+    if (ev.target.closest('[data-root-pick-confirm]')) { confirmRootPicker(); return; }
+    if (ev.target.closest('[data-root-pick-add]')) { addRootPickFolders(); return; }
+    if (ev.target.closest('[data-close]')) { closeSheet(); return; }
+    const reveal = ev.target.closest('[data-reveal]');
+    if (reveal) { if (LIVE) native.call('reveal', { path: reveal.dataset.reveal }); return; }
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (window.RoomyAuthor?.handleKey(ev)) return;
+    // 已有 sheet/drawer 等面板时，Escape 和 Tab 都先归它；引导不抢低优先级之后的键盘
+    const otherModal = !!(state.sheet || state.drawer || !$('homeDetail').hidden || !$('homeAlert').hidden || !$('healthPop').hidden);
+    if (!otherModal && onboarding && onboarding.handleKey(ev)) return;
+    if (ev.key !== 'Escape') return;
+    if (state.sheet) closeSheet();
+    else if (state.drawer) closeHistory();
+    else if (home && state.view === 'cleanup') home.escape();
+  });
+
+  $('exportReview').addEventListener('click', async () => {
+    if (!canExportReview()) return;
+    const selection = reviewSelection(), fingerprint = reviewFingerprint();
+    state.exporting = true; state.running = true; render();
+    try {
+      const result = await native.call('cleanupExport', { ids: selection.map(e => e.id) });
+      if (!result.cancelled) {
+        state.review = { token: result.token, fingerprint, invalidated: fingerprint !== reviewFingerprint() };
+        state.historyNote = l10n('已保存待清理清单。清单含路径和名称，分享前请检查个人信息。');
+      }
+    } catch (err) { alert(err.message); }
+    finally { state.exporting = false; state.running = false; render(); }
+  });
+
+  function cleanupBlocked() {
+    return state.running || state.exporting || state.scanning || state.fromCache || state.stale || state.protectionError || reviewChanged();
+  }
+  function cleanupIds() {
+    return state.entries.filter((e) => canPick(e) && state.checked.has(e.id)).map((e) => e.id);
+  }
+
+  // 腾出按钮（看板顶栏也有一个）只打开确认面板；真正执行在面板里勾齐后由 runCleanup 完成
+  function openConfirm(opener) {
+    if (cleanupBlocked() || !cleanupIds().length) return;
+    state.acks = new Set(); state.sheet = 'confirm'; state.sheetOpener = opener; render(); $('sheetPanel').focus();
+  }
+  $('homeRun').addEventListener('click', () => openConfirm('homeRun'));
+  $('homeRunTop').addEventListener('click', () => openConfirm('homeRunTop'));
+
+  async function runCleanup() {
+    if (state.sheet !== 'confirm' || cleanupBlocked()) return;
+    const plan = confirmationPlan(state.entries, state.checked);
+    if (!canConfirm(plan, state.acks)) return;
+    const ids = cleanupIds();
+    if (!ids.length) return;
+    state.sheet = null; state.acks = new Set();
+    state.running = true; render(); returnSheetFocus();
+    try {
+      const result = LIVE ? await native.call('cleanupRun', { ids, ...(state.review ? { reviewToken: state.review.token } : {}) })
+        : { outcomes: ids.map((id) => ({ id, ok: true, message: '', bytes: 0 })), freed: plan.permanentBytes, trashed: plan.trashBytes, permanent: plan.permanentBytes };
+      const failed = (result.outcomes || []).filter(o => !o.ok).length;
+      if (result.pendingTrash) state.pending = result.pendingTrash;
+      recordOp({ title: l10n('清理'), label: l10n('清理'), ok: !failed,
+        warn: !!(result.warnings || []).length,
+        message: [resultText(result), failed ? l10n`${failed} 项没删掉（见操作日志）` : '', ...(result.warnings || [])].filter(Boolean).join(' · ') });
+      home?.flash(failed ? 'warn' : 'ok', failed ? l10n`${failed} 项失败` : formatBytes(result.freed || (result.trashed || 0) + (result.permanent || 0)));
+    } catch (err) {
+      recordOp({ title: l10n('清理'), label: l10n('清理'), ok: false, message: err.message });
+      alert(err.message);
+    }
+    state.running = false; render();
+    if (LIVE) scan();
+  }
+
+  // 页面上唯一的重新扫描入口。取消还没返回时不能开新扫描，否则迟到的取消会把新扫描作废
+  function refreshBlocked() { return state.running || state.scanning || state.exporting || state.rootBusy || state.cancelling; }
+  $('homeRefresh').addEventListener('click', () => {
+    if (LIVE && state.rootSettings && state.rootSettings.chosen === false) { openRootPicker('homeRefresh'); return; }
+    if (!refreshBlocked()) scan();
+  });
+  $('homeCancel').addEventListener('click', cancelScan);
+  $('openSpaceMap').addEventListener('click', () => {
+    if (!state.running && !state.scanning && !state.exporting && !state.rootBusy) location.assign('space-map.html');
+  });
+  $('homeRootReselect').addEventListener('click', () => openRootPicker('homeRootReselect'));
+  $('homeHistory').addEventListener('click', openHistory);
+  $('refreshHistory').addEventListener('click', loadDetails);
+  $('openHistoryLog').addEventListener('click', () => LIVE && native.call('openLog'));
+  if (onboarding) {
+    $('onboardingSkip').addEventListener('click', () => onboarding.skip('button'));
+    $('onboardingPrev').addEventListener('click', () => onboarding.back());
+    $('onboardingNext').addEventListener('click', () => onboarding.next());
+    $('onboardingReplay').addEventListener('click', () => onboarding.open());
+  }
+
+  $('purge').addEventListener('click', async () => {
+    if (!LIVE || state.running || state.scanning || !state.pending.count || !confirm(purgeConfirmText(state.pending))) return;
+    state.running = true; render();
+    try {
+      const r = await native.call('cleanupPurge');
+      state.pending = r.pendingTrash || { count: 0, size: 0 };
+      const failedCount = r.failed ? r.failed.length : 0;
+      recordOp({ title: l10n('永久删除'), label: l10n('永久删除'), ok: !failedCount,
+        message: l10n`已永久删除 ${r.removed} 项 · ${resultText({ trashed: 0, freed: r.freed })}${failedCount ? l10n` · ${failedCount} 项没删掉（见操作日志）` : ''}` });
+      state.running = false; render();
+      home?.flash(failedCount ? 'warn' : 'ok', failedCount ? l10n`${failedCount} 项失败` : formatBytes(r.freed || 0));
+    } catch (err) { recordOp({ title: l10n('永久删除'), label: l10n('永久删除'), ok: false, message: err.message }); state.running = false; render(); alert(err.message); }
+  });
+
+  async function scan() {
+    // 还没选过扫描范围时，任何扫描入口都不能绕过选择自动开始
+    if (LIVE && state.rootSettings && state.rootSettings.chosen === false) { state.scanning = false; render(); return; }
+    if (state.review) state.review.invalidated = true;
+    if (!state.fromCache) { state.health = undefined; state.unreadable = null; }   // 缓存显示期间先保留上次的
+    const token = ++state.scanToken;
+    state.scanning = true; state.scanError = ''; state.stages = {}; state.cancelled = false;
+    state.stale = true; render();   // 旧清单在新结果到之前不能执行
+    if (!LIVE) {
+      state.health = [{ id: 'swap', title: l10n('交换空间快满了') }];
+      state.stages = { discover: { state: 'done', seconds: 3 }, measure: { state: 'done', seconds: 14 }, assemble: { state: 'done', seconds: 1 } };
+      apply(demoPayload()); return;
+    }
+    try {
+      const payload = await native.call('cleanupScan');
+      if (token === state.scanToken) apply(payload);   // 取消或被新扫描取代的那次，结果不再生效
+    } catch (err) {
+      if (token !== state.scanToken || /更新的一次扫描/.test(err.message)) return;   // 被取代，结果交给新的那次
+      state.scanning = false; state.scanError = err.message; render();
+    }
+  }
+
+  // 取消扫描：页面立刻不再等结果；原生那边把这一批作废（后台的遍历跑完后结果直接丢弃）。
+  // 旧清单仍然不能执行（stale），主页变暗；原生的取消返回前刷新图标保持不可点
+  async function cancelScan() {
+    if (!state.scanning) return;
+    state.scanToken++; state.scanning = false; state.cancelled = true;
+    if (!LIVE) { render(); return; }
+    state.cancelling = true; render();
+    try { await native.call('cleanupCancel'); } catch (err) { /* 取消只是尽力而为 */ }
+    finally { state.cancelling = false; render(); }
+  }
+
+  // 开发用：演示数据下用 #light / #dark 强制外观，方便截图检查
+  if (!LIVE && /light|dark/.test(location.hash)) document.documentElement.dataset.theme = location.hash.includes('dark') ? 'dark' : 'light';
+
+  async function start() {
+    const languageReload = window.RoomyI18n?.consumeLanguageReload() === true;
+    $('codeRootAdd').addEventListener('click', saveCodeRoot);
+    $('codeRootChoose').addEventListener('click', chooseCodeRoot);
+    $('codeRootReselect').addEventListener('click', () => openRootPicker('codeRootReselect'));
+    $('rootInviteChoose').addEventListener('click', () => openRootPicker('rootInviteChoose'));
+    $('codeRootPath').addEventListener('keydown', event => { if (event.key === 'Enter') saveCodeRoot(); });
+    // 首次启动的引导：欢迎弹窗 + 四步圈选，看完或跳过都记下来，之后不再自动弹；它不调用原生、不改扫描范围
+    onboarding?.start();
+    authorUI?.start();
+    if (LIVE) {
+      try { state.rootSettings = await native.call('cleanupCodeRoots'); }
+      catch (error) { state.rootError = error.message; }
+      // 本批次的清单更新（含扫描结束后补进来的受保护文件夹条目）；执行中不换清单
+      native.on('cleanupList', (payload) => { if (!state.running && !state.cancelled && payload.generation >= state.generation) apply(payload); });
+      native.on('cleanupStage', acceptStage);
+      native.on('cleanupReport', acceptReport);
+      try {   // 先显示上次的结果（只读），再开始新扫描
+        const cached = await native.call('cleanupCached');
+        if (cached) apply(cached);
+      } catch (err) { /* 没有缓存就直接扫描 */ }
+      // 还没选过代码目录：只显示非模态邀请，不自动弹选择框、不扫描；用户主动选择并确认后才扫描
+      if (state.rootSettings && state.rootSettings.chosen === false) { state.scanning = false; state.stale = true; if (languageReload) setView('settings'); else render(); return; }
+    }
+    if (languageReload) {
+      state.scanning = false; state.stale = true; state.fromCache = !!state.entries.length;
+      setView('settings');
+      return;
+    }
+    scan();
+  }
+  start();
+})();
+</script>
+</body>
+</html>

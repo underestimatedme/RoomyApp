@@ -1,0 +1,26 @@
+name: Mac App Store candidate
+on:
+  pull_request:
+    paths: ["app/store/**", "app/tools/build-icon.sh", "app/web/app-icon.png", ".github/workflows/mac-app-store.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sandbox:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build independent universal sandbox target
+        run: bash app/store/build.sh
+      - name: Validate scanner, real sandbox Trash, restore, and package boundaries
+        run: bash app/store/test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: store-candidate-${{ matrix.runner }}
+          path: app/build/app-store

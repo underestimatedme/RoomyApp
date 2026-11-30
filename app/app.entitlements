@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Developer ID 直发（不上 App Store）：不开沙盒，换取完整文件访问。
+         上架 Mac App Store 的话要把 app-sandbox 打开，代价见 Roomy 的
+         experiments/sandbox-exec-probe 实测记录。 -->
+    <key>com.apple.security.cs.allow-jit</key><true/>
+</dict>
+</plist>

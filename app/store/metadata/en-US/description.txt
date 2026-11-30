@@ -1,0 +1,14 @@
+Start with a folder. See what takes up space on your Mac.
+
+Roomy analyzes the folder you explicitly authorize, ranks large files and folders by allocated storage, and shows a breakdown by file type. Select files you no longer need and confirm moving them to Trash.
+
+• Folder usage and file type breakdown
+• Up to 1,000 largest files and 300 folders
+• Name and path search, with Show in Finder
+• File and parent identity checks before each action
+• Local operation history and restore where macOS grants access, with Finder Trash as a fallback
+• English and Simplified Chinese
+
+Free. No account. Files, paths, and results stay on your Mac. No analytics SDKs or advertising tracking.
+
+The store edition works within user-authorized folders. It does not perform system cleanup, external command cleanup, or unattended scheduled deletion. Unreadable contents are reported separately. Moving files to Trash on the same volume usually does not immediately free space.
