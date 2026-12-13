@@ -1210,7 +1210,7 @@
     "创建": "Created",
     "最近活动": "Recent Activity",
     "已停止": "Stopped",
-    "匿名卷没有任何容器挂载，通常是删掉容器后留下的": "Anonymous volume not mounted by any container, typically left after a container was deleted",
+    "匿名卷，当前没有容器挂载；不带 -v 运行的数据库（比如 docker run postgres）数据就存在这种卷里，删除后无法恢复": "Anonymous volume not mounted by any container. A database started without -v (for example docker run postgres) keeps its data in a volume like this. Deletion cannot be undone",
     "删除后无法恢复": "Deletion cannot be undone",
     "匿名卷 ·": "Anonymous Volume ·",
     "卷 ·": "Volume ·",

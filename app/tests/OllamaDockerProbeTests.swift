@@ -112,10 +112,7 @@ struct OllamaDockerProbeTests {
             if case .dockerRemove(let k, let i, let e)? = c?.action { return k == kind && i == id && e == expecting }
             return false
         }
-        // A：匿名孤立卷、孤立 buildx 状态卷、悬空镜像、被同仓库新标签取代的镜像、构建缓存
-        let a1 = row("volume:\(anonFree)")
-        precondition(a1?.entry.tier == .obsolete && a1!.entry.defaultChecked && removes(a1, .volume, anonFree) && a1!.entry.size == 300_000_000)
-        precondition(a1!.entry.actionLabel == "用 docker volume rm 删除" && !a1!.entry.reversible)
+        // A：孤立 buildx 状态卷、悬空镜像、被同仓库新标签取代的镜像、构建缓存
         let ghost = row("volume:buildx_buildkit_ghost0_state")
         precondition(ghost?.entry.tier == .obsolete && removes(ghost, .volume, "buildx_buildkit_ghost0_state"))
         // 镜像动作带上预览时的镜像 ID：标签在扫描后被挪走，执行时能发现
@@ -126,6 +123,12 @@ struct OllamaDockerProbeTests {
         let cache = row("buildcache")
         if case .toolClean(.dockerBuilderPrune, let scope)? = cache?.action { precondition(scope == "docker") } else { preconditionFailure("build cache row") }
         precondition(cache!.entry.tier == .obsolete && cache!.entry.estimateIsApprox && cache!.entry.size == 1_800_000_000 && cache!.entry.path == nil)
+        // C：没挂载的匿名卷。不带 -v 运行的数据库（docker run postgres）数据就在这种卷里，删了找不回：不默认勾选，写明原因
+        let anon = row("volume:\(anonFree)")
+        precondition(anon?.entry.tier == .review && !anon!.entry.defaultChecked && anon!.entry.selectable
+            && removes(anon, .volume, anonFree) && anon!.entry.size == 300_000_000, "\(String(describing: anon?.entry))")
+        precondition(anon!.entry.actionLabel == "用 docker volume rm 删除" && !anon!.entry.reversible)
+        precondition(anon!.entry.evidence.contains("数据库") && anon!.entry.evidence.contains("删除后无法恢复"), anon!.entry.evidence)
         // C：其余没人用的镜像、没挂载的命名卷、已停止的容器
         let unused = row("image:tools/lint:latest@\(lint)")
         precondition(unused?.entry.tier == .review && !unused!.entry.defaultChecked && unused!.entry.selectable

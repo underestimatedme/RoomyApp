@@ -69,3 +69,12 @@ test('the daily disk panel localizes measured space, trend uncertainty and reser
   assert.match(await render(), /19 GiB.*\+1 GiB.*Reached the 20 GiB reserve threshold/);
   assert.ok(calls.every(method => method === 'maintenanceGrowth'));
 });
+
+test('the unmounted anonymous Docker volume warning reads in English', () => {
+  const { RoomyI18n } = loadPageScripts({ languages: ['en-US'] });
+  const evidence = '匿名卷，当前没有容器挂载；不带 -v 运行的数据库（比如 docker run postgres）数据就存在这种卷里，删除后无法恢复';
+  const text = RoomyI18n.payload({ evidence }).evidence;
+  assert.doesNotMatch(text, /[\u3400-\u9fff]/, text);
+  assert.match(text, /database/);
+  assert.match(text, /cannot be undone/);
+});
