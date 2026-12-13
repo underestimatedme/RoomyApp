@@ -1223,6 +1223,10 @@
     "构建器": "Builder",
     "已不存在，这是它留下的状态卷": "no longer exists; this is its leftover state volume",
     "命名卷，当前没有容器挂载；里面可能是数据库等数据，": "Named volume with no container mounting it; may contain database or other data;",
+    "命名卷，当前没有容器挂载；里面可能是数据库等数据，删除后无法恢复": "Named volume with no container mounting it; it may contain database or other data. Deletion cannot be undone",
+    "驱动管理的卷，删除可能同时删掉它背后的存储；删除后无法恢复": "driver; deletion may also remove its backing storage. Deletion cannot be undone",
+    "由 未知 驱动管理的卷，删除可能同时删掉它背后的存储；删除后无法恢复": "Managed by an unknown driver; deletion may also remove its backing storage. Deletion cannot be undone",
+    "已停止（{0}）；容器里写入的改动会一起删除，删除后无法恢复": "Stopped ({0}); changes written inside the container are deleted with it. Deletion cannot be undone",
     "悬空镜像 ·": "Dangling Image ·",
     "没有标签、也没有容器使用的悬空镜像，通常是重新构建后留下的旧层": "Untagged image unused by containers, typically old layers left after rebuilding",
     "镜像 ·": "Image ·",
@@ -2531,6 +2535,10 @@
     [
       "",
       "没更新过"
+    ],
+    [
+      "已停止（",
+      "）；容器里写入的改动会一起删除，删除后无法恢复"
     ]
   ]
 });
