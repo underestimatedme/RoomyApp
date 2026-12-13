@@ -133,8 +133,9 @@ enum DockerProbe {
         String((id.hasPrefix("sha256:") ? String(id.dropFirst(7)) : id).prefix(12))
     }
 
-    private static let obsoleteVolumeReason = "匿名卷没有任何容器挂载，通常是删掉容器后留下的"
     private static let reviewNote = "删除后无法恢复"
+    /// 没挂载的匿名卷不一定是垃圾：docker run postgres 这类不带 -v 的数据库，数据就在匿名卷里
+    private static let anonymousVolumeReason = "匿名卷，当前没有容器挂载；不带 -v 运行的数据库（比如 docker run postgres）数据就存在这种卷里，" + reviewNote
 
     static func candidates(_ inv: DockerInventory) -> [CleanupCandidate] {
         var out: [CleanupCandidate] = []
@@ -158,7 +159,8 @@ enum DockerProbe {
                 add(key, title, v.size, "由 \(v.driver.isEmpty ? "未知" : v.driver) 驱动管理的卷，删除可能同时删掉它背后的存储；" + reviewNote,
                     action, .review)
             } else if anonymous {
-                add(key, title, v.size, obsoleteVolumeReason, action, .obsolete)
+                // 删掉容器后留下的匿名卷和数据库的数据长得一样，分不出来：进 C，不默认勾选，确认时逐项确认找不回
+                add(key, title, v.size, anonymousVolumeReason, action, .review)
             } else if let buildx = buildxStateBuilder(v.name), let builders = inv.builders,
                       !builders.contains(buildx.builder), !builders.contains(buildx.node) {
                 add(key, "Docker 构建器状态卷 · \(v.name)", v.size,

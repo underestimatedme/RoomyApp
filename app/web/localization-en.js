@@ -1210,7 +1210,7 @@
     "创建": "Created",
     "最近活动": "Recent Activity",
     "已停止": "Stopped",
-    "匿名卷没有任何容器挂载，通常是删掉容器后留下的": "Anonymous volume not mounted by any container, typically left after a container was deleted",
+    "匿名卷，当前没有容器挂载；不带 -v 运行的数据库（比如 docker run postgres）数据就存在这种卷里，删除后无法恢复": "Anonymous volume not mounted by any container. A database started without -v (for example docker run postgres) keeps its data in a volume like this. Deletion cannot be undone",
     "删除后无法恢复": "Deletion cannot be undone",
     "匿名卷 ·": "Anonymous Volume ·",
     "卷 ·": "Volume ·",
@@ -1223,6 +1223,10 @@
     "构建器": "Builder",
     "已不存在，这是它留下的状态卷": "no longer exists; this is its leftover state volume",
     "命名卷，当前没有容器挂载；里面可能是数据库等数据，": "Named volume with no container mounting it; may contain database or other data;",
+    "命名卷，当前没有容器挂载；里面可能是数据库等数据，删除后无法恢复": "Named volume with no container mounting it; it may contain database or other data. Deletion cannot be undone",
+    "驱动管理的卷，删除可能同时删掉它背后的存储；删除后无法恢复": "driver; deletion may also remove its backing storage. Deletion cannot be undone",
+    "由 未知 驱动管理的卷，删除可能同时删掉它背后的存储；删除后无法恢复": "Managed by an unknown driver; deletion may also remove its backing storage. Deletion cannot be undone",
+    "已停止（{0}）；容器里写入的改动会一起删除，删除后无法恢复": "Stopped ({0}); changes written inside the container are deleted with it. Deletion cannot be undone",
     "悬空镜像 ·": "Dangling Image ·",
     "没有标签、也没有容器使用的悬空镜像，通常是重新构建后留下的旧层": "Untagged image unused by containers, typically old layers left after rebuilding",
     "镜像 ·": "Image ·",
@@ -2531,6 +2535,10 @@
     [
       "",
       "没更新过"
+    ],
+    [
+      "已停止（",
+      "）；容器里写入的改动会一起删除，删除后无法恢复"
     ]
   ]
 });
